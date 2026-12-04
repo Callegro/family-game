@@ -61,6 +61,42 @@
 .skin-card{gap:0}.skin-circle{width:min(100px,58%);height:auto;aspect-ratio:1}
 /* 첫 번째 색상: 원본 이미지를 그대로 두고 작은 원본 표시만 둡니다. */
 .item-card[data-num="0"]:not(:has(.none-item)){background:linear-gradient(145deg,#fffaf6,#fff5f1)}
+
+/* v4: 4x2 portrait sprite (old man/woman, adult man/woman, student boy/girl, child boy/girl) */
+.sprite-face{display:block;flex:none;aspect-ratio:1/1;background-image:url('assets/8sprite.png');background-repeat:no-repeat;background-size:400% 200%;background-position:var(--sprite-x) var(--sprite-y);pointer-events:none}
+.role-card{padding:3px;gap:0;overflow:hidden}
+.role-card .sprite-face{width:min(100%,clamp(88px,14vh,174px));max-height:100%;border-radius:12px}
+.person-pill{padding:5px 7px!important;gap:7px!important}
+.person-pill .sprite-face{width:49px;border-radius:11px}
+.person-pill input{width:72px;max-width:72px;font-size:14px}
+.member-btn{padding:3px!important;min-width:65px;justify-content:center;border-radius:13px;overflow:hidden}
+.member-btn .sprite-face{width:clamp(55px,7.6vh,88px);border-radius:10px}
+.member-strip{gap:7px;padding:4px 8px 9px}
+@media(max-height:650px){.role-card .sprite-face{width:min(100%,76px)}.member-btn .sprite-face{width:51px}}
+
+/* v5: 가족 목록은 얼굴 사진만 2열로, 나머지 화면은 유지 */
+.family-right .member-list{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+ grid-auto-rows:max-content;align-content:start;gap:10px;
+ overflow-y:auto;overflow-x:hidden;min-height:70px;
+}
+.family-member-tile{
+ position:relative;display:flex;justify-content:center;align-items:center;
+ aspect-ratio:1/1;width:100%;min-width:0;
+ background:linear-gradient(145deg,#fff8f9,#fff2f6);
+ border:2px solid #f5e1e8;border-radius:19px;overflow:hidden;
+}
+.family-right .family-member-face{
+ width:100%;height:100%;aspect-ratio:1/1;display:block;
+ background-size:400% 200%;
+}
+.family-member-remove{
+ position:absolute;top:5px;right:5px;z-index:2;
+ width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+ padding:0;border-radius:50%;background:#ffffffed;color:#ba7492;
+ font-size:22px;box-shadow:0 2px 8px #8b6c7440;
+}
+.family-right .empty-family{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -97,7 +133,7 @@
 <!-- 1. Start -->
 <section id="landing" class="screen active" aria-label="시작 화면">
   <span class="floaty" style="left:7%;top:14%;font-size:72px">🌸</span><span class="floaty" style="right:8%;top:20%;font-size:62px">🌼</span><span class="floaty" style="left:12%;bottom:13%;font-size:48px">✨</span><span class="floaty" style="right:11%;bottom:13%;font-size:67px">🦋</span>
-  <div class="landing-wrap"><div class="landing-star">👨‍👩‍👧‍👦</div><h1 class="landing-title">나만의 가족<br><span>옷입히기</span></h1><p class="landing-desc">우리 가족과 떠나는 세계 전통의상 여행</p><button class="primary start" id="startBtn">🌈 게임 시작</button><div class="orbit"><span>👘</span><span>🌷</span><span>🥻</span><span>🎀</span></div></div>
+  <div class="landing-wrap"><div class="landing-star">👨‍👩‍👧‍👦</div><h1 class="landing-title">나만의 가족<br><span>옷입히기</span></h1><p class="landing-desc">우리 가족과 떠나는 세계 전통의상 여행</p><button class="primary start disabled" id="startBtn" disabled>🌈 게임 시작</button><p id="loadingStatus" style="display:none;margin:0;height:0;overflow:hidden" aria-live="polite"></p><div class="orbit"><span>👘</span><span>🌷</span><span>🥻</span><span>🎀</span></div></div>
 </section>
 <!-- 2. Build family -->
 <section id="family" class="screen" aria-label="가족 구성하기">
@@ -118,13 +154,13 @@
   <header class="app-chrome dress-head"><div class="brand">🌷 옷입히기</div><button id="dressCountryLabel" class="dress-country-label" aria-label="여행 국가 변경하려면 가족 화면으로 이동">🇰🇷 한국</button><div class="nav-center"><span id="familyChip" class="family-mini">👨‍👩‍👧‍👦 우리 가족</span><button id="dressFinish" class="primary" style="font-size:16px;padding:11px 17px;border-radius:17px">📸 가족사진</button></div></header>
   
   <div class="dress-main">
-    <section class="stage-panel" id="stagePanel"><span class="stage-flower" style="left:5%;top:10%">✿</span><span class="stage-flower" style="right:8%;top:33%">✦</span><span class="stage-flower" style="left:7%;bottom:12%">🌼</span><div class="stage-name" id="stageName">우리 가족</div>
+    <section class="stage-panel" id="stagePanel"><span class="stage-flower" style="left:5%;top:10%">✿</span><span class="stage-flower" style="right:8%;top:33%">✦</span><span class="stage-flower" style="left:7%;bottom:12%">🌼</span>
       <div class="stage-zone" id="stageZone" aria-label="의상을 여기에 놓으세요">
         <img id="layerBase" class="stage-layer" style="z-index:0" alt="기본 캐릭터"><img id="layerShoes" class="stage-layer" style="z-index:1" alt="신발"><img id="layerBottom" class="stage-layer" style="z-index:2" alt="하의"><img id="layerTop" class="stage-layer" style="z-index:3" alt="상의"><img id="layerHair" class="stage-layer" style="z-index:4" alt="머리">
         
       </div><nav id="memberStrip" class="member-strip" aria-label="가족 구성원 선택"></nav>
     </section>
-    <aside class="wardrobe-panel"><div class="wardrobe-tabs" id="tabs"></div><div class="wardrobe-grid" id="wardrobeGrid"></div><div class="wardrobe-footer"><button id="previousMember">◀ 이전</button><button class="next" id="nextMember">다음 친구 ▶</button><button class="finish" id="takePicture">📸 완성!</button></div></aside>
+    <aside class="wardrobe-panel"><div class="wardrobe-tabs" id="tabs"></div><div class="wardrobe-grid" id="wardrobeGrid"></div><div class="wardrobe-footer"><button id="previousMember">◀ 이전</button><button class="next" id="nextMember">다음 ▶</button><button class="finish" id="takePicture">📸 완성!</button></div></aside>
   </div>
 </section>
 <!-- 4. Result -->
@@ -150,9 +186,7 @@ const COUNTRIES=[
  {id:'일본',flag:'🇯🇵',capital:'도쿄',clothes:'기모노'},
  {id:'중국',flag:'🇨🇳',capital:'베이징',clothes:'한푸'},
  {id:'베트남',flag:'🇻🇳',capital:'하노이',clothes:'아오자이'},
- {id:'유럽',flag:'🇪🇺',capital:'',clothes:'유럽의 전통 민속의상'},
- {id:'북극',flag:'❄️',capital:'',clothes:'북극 지역 전통 방한복'},
- {id:'아랍',flag:'🌙',capital:'',clothes:'아랍 지역의 전통의상'}
+ {id:'독일',flag:'🇩🇪',capital:'베를린',clothes:'독일 전통 민속의상'}
 ];
 const TYPES=[
  {id:'노인남자',label:'할아버지',emoji:'👴',base:'노인남자'},
@@ -198,7 +232,12 @@ function charInfo(person){return TYPES.find(x=>x.id===person.type)}
 function current(){return state.people[state.index]||null}
 function countryInfo(){return COUNTRIES.find(x=>x.id===state.country)}
 function basePath(person){return ROOT+charInfo(person).base+'_default.png'}
-function partPath(person,part){return ROOT+state.country+'_'+charInfo(person).base+'_'+({top:'상의',bottom:'하의',shoes:'신발'})[part]+'.png'}
+function partPath(person,part,variant=1){return ROOT+(countryInfo().asset||state.country)+'_'+charInfo(person).base+'_'+({top:'상의',bottom:'하의',shoes:'신발'})[part]+(variant===2?'2':'')+'.png'}
+// 일반 의상: 윗줄은 첫 번째 디자인 3색, 아랫줄은 두 번째 디자인 3색.
+// 중국 하의만 예외: 하의2.png를 여섯 칸 전체에 사용하고 색상은 0~5를 적용.
+function usesSingleDesign(part){return state.country==='독일'||(state.country==='베트남'&&(part==='bottom'||part==='shoes'))||(state.country==='중국'&&part==='bottom')}
+function outfitVariant(choice,part){if(state.country==='중국'&&part==='bottom')return 2;return usesSingleDesign(part)?1:(choice>=3?2:1)}
+function outfitColor(choice,part){return usesSingleDesign(part)?choice:(choice%3)}
 function hairPath(person,n){return ROOT+charInfo(person).base+'_hair'+n+'.png'}
 function backgroundPath(){return ROOT+'배경_'+state.country+'.png'}
 function familyType(){const a=state.people;const adult=a.filter(p=>p.type.startsWith('성인')).length;const old=a.filter(p=>p.type.startsWith('노인')).length;const young=a.filter(p=>p.type.startsWith('아이')||p.type.startsWith('학생')).length;
@@ -214,22 +253,38 @@ function familyType(){const a=state.people;const adult=a.filter(p=>p.type.starts
 }
 function createPerson(type){return {id:state.nextId++,type,name:TYPES.find(x=>x.id===type).label,skin:0,hair:0,hairColor:0,worn:{top:null,bottom:null,shoes:null}}}
 function addPerson(type){if(state.people.length>=12){toast('가족은 12명까지 만들 수 있어요');return}state.people.push(createPerson(type));renderFamily()}
+function makeRoleFace(type){
+ const i=TYPES.findIndex(t=>t.id===type), face=document.createElement('span');
+ face.className='sprite-face';
+ face.style.setProperty('--sprite-x',((i%4)*100/3)+'%');
+ face.style.setProperty('--sprite-y',(i<4?'0%':'100%'));
+ face.setAttribute('aria-hidden','true');
+ return face;
+}
 function renderFamily(){
  $('memberCount').textContent=state.people.length+'명';$('familyType').textContent=familyType();
  const root=$('memberList');root.replaceChildren();
  if(!state.people.length){root.innerHTML='<p class="empty-family">여기에 가족이 모일 거예요 🌼</p>'}
- state.people.forEach(p=>{const line=document.createElement('div');line.className='person-pill';const type=charInfo(p);const face=document.createElement('span');face.textContent=type.emoji;face.style.fontSize='25px';const input=document.createElement('input');input.maxLength=10;input.value=p.name;input.setAttribute('aria-label',type.label+' 이름');input.addEventListener('input',()=>p.name=input.value);const remove=document.createElement('button');remove.textContent='×';remove.setAttribute('aria-label',p.name+' 빼기');remove.onclick=()=>{state.people=state.people.filter(x=>x.id!==p.id);renderFamily()};line.append(face,input,remove);root.append(line)});
+ state.people.forEach(p=>{
+   const tile=document.createElement('div');tile.className='family-member-tile';
+   tile.setAttribute('aria-label',charInfo(p).label+' 가족 구성원');
+   const face=makeRoleFace(p.type);face.classList.add('family-member-face');
+   const remove=document.createElement('button');remove.className='family-member-remove';
+   remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',charInfo(p).label+' 빼기');
+   remove.onclick=()=>{state.people=state.people.filter(x=>x.id!==p.id);renderFamily()};
+   tile.append(face,remove);root.append(tile);
+ });
  $('familyNext').classList.toggle('disabled',!state.people.length);
 }
 function makePreset(which){state.people=[];const groups={nuclear:['성인남자','성인여자','아이남자','아이여자'],single:['성인여자','아이여자'],extended:['노인남자','노인여자','성인남자','성인여자','학생여자','아이남자','아이여자']};(groups[which]||[]).forEach(t=>state.people.push(createPerson(t)));renderFamily()}
 function load(path){if(!sourceCache.has(path)){sourceCache.set(path,new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=folderURLs.get(path.split('/').pop())||encodeURI(path)}));if(sourceCache.size>45)sourceCache.delete(sourceCache.keys().next().value)}return sourceCache.get(path)}
-function importAssets(files){for(const url of folderURLs.values())URL.revokeObjectURL(url);folderURLs.clear();for(const file of files){if(file.name.toLowerCase().endsWith('.png'))folderURLs.set(file.name,URL.createObjectURL(file))}sourceCache.clear();fullCache.clear();thumbCache.clear();alphaBoundsCache.clear();toast('🖼️ 그림 '+folderURLs.size+'개 준비 완료!');if(state.screen==='dress'){renderWardrobe();renderStage()}else if(state.screen==='result')photo()}
+async function importAssets(files){for(const url of folderURLs.values())URL.revokeObjectURL(url);folderURLs.clear();for(const file of files){if(file.name.toLowerCase().endsWith('.png'))folderURLs.set(file.name,URL.createObjectURL(file))}sourceCache.clear();fullCache.clear();thumbCache.clear();alphaBoundsCache.clear();toast('🖼️ 그림 '+folderURLs.size+'개 준비 완료!');await preloadAllAssets();if(state.screen==='dress'){renderWardrobe();renderStage()}else if(state.screen==='result')photo()}
 function clamp(x,a,b){return Math.min(b,Math.max(a,x))}
 function rgbHsl(r,g,b){r/=255;g/=255;b/=255;const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo;let h=0,s=0,l=(hi+lo)/2;if(delta){s=delta/(1-Math.abs(2*l-1));switch(hi){case r:h=((g-b)/delta)%6;break;case g:h=(b-r)/delta+2;break;default:h=(r-g)/delta+4};h=(h*60+360)%360}return [h,s,l]}
 function hslRgb(h,s,l){const a=s*Math.min(l,1-l);const f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return [f(0),f(8),f(4)]}
 function colorHsl(hex){const d=hex.slice(1);return rgbHsl(parseInt(d.slice(0,2),16),parseInt(d.slice(2,4),16),parseInt(d.slice(4,6),16))}
 /* 이미지의 알파와 좌표를 보존한 채 RGB만 변경합니다.
-   피부: 밝은 하이라이트가 남지 않도록 기본 캐릭터 전경 전체를 균일하게 톤다운.
+   피부: 따뜻한 피부색 픽셀에만 자연스러운 마스크를 적용하고 눈·입·옷은 보존.
    옷: 원본 0번은 픽셀 변경 없이 그대로 표시, 나머지 다섯 색만 저채도 파스텔. */
 function transformPixels(image,mode,choice,small=false){
  const canvas=document.createElement('canvas');
@@ -272,12 +327,28 @@ function transformPixels(image,mode,choice,small=false){
      }
    }
   }else if(mode==='skin'){
-  // 피부에만 마스크를 씌우면 이마/뺨/발가락 하이라이트가 원본 흰색으로 남는 문제 해결.
-  // 요청대로 base 전경 전체를 균일하게 어둡게 하되 RGB/알파 패턴은 보존합니다.
-  const ratios=[[1,1,1],[.93,.84,.78],[.78,.67,.59],[.54,.43,.38]][choice]||[1,1,1];
-  for(let i=0;i<d.length;i+=4){if(d[i+3]===0)continue;
-   d[i]=Math.round(d[i]*ratios[0]);d[i+1]=Math.round(d[i+1]*ratios[1]);d[i+2]=Math.round(d[i+2]*ratios[2]);
-  }
+   // Skin-only recoloring: preserve white clothing, sclera, dark iris/pupil,
+   // eyebrows, lip colors, outlines, and all alpha values.
+   // Pixel classification is based on warm peach chroma rather than the full silhouette.
+   const ratios=[[1,1,1],[.95,.82,.73],[.81,.65,.53],[.66,.49,.38]][choice]||[1,1,1];
+   const smooth=(lo,hi,v)=>{const t=clamp((v-lo)/(hi-lo),0,1);return t*t*(3-2*t)};
+   for(let i=0;i<d.length;i+=4){
+     if(d[i+3]===0)continue;
+     const r=d[i],g=d[i+1],b=d[i+2];
+     const brightness=(.2126*r+.7152*g+.0722*b)/255;
+     const rg=r-g,gb=g-b,rb=r-b;
+     const [h,s,l]=rgbHsl(r,g,b);
+     // Skin is warm, peach and comparatively light. Neutral near-white clothing
+     // has little red/green difference, dark eyes and eyebrows fail luminance.
+     let mask=smooth(7,21,rg)*smooth(2,10,gb)*smooth(.35,.59,brightness);
+     mask*=1-smooth(48,85,rg); // do not tint bright red lips
+     mask*=1-smooth(.48,.85,s); // do not tint highly saturated eye/lip colors
+     if(h>57 || h>0&&h<4 || rb<12)mask=0;
+     if(mask<.002)continue;
+     d[i]=Math.round(r*(1-mask+mask*ratios[0]));
+     d[i+1]=Math.round(g*(1-mask+mask*ratios[1]));
+     d[i+2]=Math.round(b*(1-mask+mask*ratios[2]));
+   }
  }else if(mode==='cloth'){
   const [hue]=colorHsl(COLORS[choice].hex);
   const bins=new Float64Array(36);let active=0;
@@ -353,13 +424,22 @@ function makePreview(img,tab,num){const cropped=cropThumbnail(img,tab==='hair'?'
  frame.append(p);return {frame,src:cropped||img.src};
 }
 function clearLayer(el){el.removeAttribute('src');el.style.display='none';el.style.filter='none'}
-function layerOrder(){return (state.country==='중국')?['base','shoes','top','bottom']:(state.country==='북극'||state.country==='아랍')?['base','bottom','shoes','top']:['base','shoes','bottom','top']}
+function layerOrder(person=current()){
+ if(state.country==='중국')return ['base','shoes','bottom','top'];
+ if(state.country==='일본'){
+   // Lowest first: shoes2, shoes1, bottom1, top2, top1, bottom2.
+   const v=part=>person&&person.worn[part]!==null?outfitVariant(person.worn[part],part):1;
+   const rank={shoes:v('shoes')===2?1:2,bottom:v('bottom')===2?6:3,top:v('top')===2?4:5};
+   return ['base',...['shoes','bottom','top'].sort((a,b)=>rank[a]-rank[b])];
+ }
+ return (state.country==='북극'||state.country==='아랍')?['base','bottom','shoes','top']:['base','shoes','bottom','top'];
+}
 function arabHeadCovered(person){return state.country==='아랍'&&person.worn.top!==null}
 
 async function renderStage(){const person=current();if(!person)return;const seq=++state.renderSeq;const base=$('layerBase'),top=$('layerTop'),bot=$('layerBottom'),shoes=$('layerShoes'),hair=$('layerHair');
- $('stageName').textContent=person.name||charInfo(person).label;
- const order=layerOrder();bot.style.zIndex=order.indexOf('bottom');top.style.zIndex=order.indexOf('top');shoes.style.zIndex=order.indexOf('shoes');hair.style.zIndex=4;
- const work=[['base',basePath(person),person.skin,base],['shoes',person.worn.shoes===null?null:partPath(person,'shoes'),person.worn.shoes,shoes],['bottom',person.worn.bottom===null?null:partPath(person,'bottom'),person.worn.bottom,bot],['top',person.worn.top===null?null:partPath(person,'top'),person.worn.top,top],['hair',person.hair&&!arabHeadCovered(person)?hairPath(person,person.hair):null,person.hairColor,hair]];
+
+ const order=layerOrder(person);bot.style.zIndex=order.indexOf('bottom');top.style.zIndex=order.indexOf('top');shoes.style.zIndex=order.indexOf('shoes');hair.style.zIndex=4;
+ const work=[['base',basePath(person),person.skin,base],['shoes',person.worn.shoes===null?null:partPath(person,'shoes',outfitVariant(person.worn.shoes,'shoes')),outfitColor(person.worn.shoes,'shoes'),shoes],['bottom',person.worn.bottom===null?null:partPath(person,'bottom',outfitVariant(person.worn.bottom,'bottom')),outfitColor(person.worn.bottom,'bottom'),bot],['top',person.worn.top===null?null:partPath(person,'top',outfitVariant(person.worn.top,'top')),outfitColor(person.worn.top,'top'),top],['hair',person.hair&&!arabHeadCovered(person)?hairPath(person,person.hair):null,person.hairColor,hair]];
  const results=await Promise.all(work.map(async([mode,path,n,el])=>{if(!path)return [el,null];const img=await load(path);if(!img)return [el,null];const output=mode==='base'?await getFull(img,'skin',n):(mode==='hair'?await getFull(img,'hairColor',n):await getFull(img,'cloth',n));return [el,output.src,imageFallback(img,output,mode==='base'?'skin':mode==='hair'?'hairColor':'cloth',n)]}));if(seq!==state.renderSeq)return;
  results.forEach(([el,src,filter])=>{if(!src){clearLayer(el)}else{el.src=src;el.style.filter=filter||'none';el.style.display='block'}});
 
@@ -374,7 +454,7 @@ function renderCountry(){
  });
  $('dressCountryLabel').innerHTML='<span class="dress-flag">'+countryInfo().flag+'</span><span>'+state.country+'</span>';
 }
-function renderMembers(){const nav=$('memberStrip');nav.replaceChildren();state.people.forEach((p,i)=>{const btn=document.createElement('button');btn.className='member-btn'+(state.index===i?' active':'');btn.innerHTML='<span class="small-emoji">'+charInfo(p).emoji+'</span>';const sp=document.createElement('span');sp.textContent=p.name||charInfo(p).label;btn.append(sp);btn.onclick=()=>selectMember(i);nav.append(btn)})}
+function renderMembers(){const nav=$('memberStrip');nav.replaceChildren();state.people.forEach((p,i)=>{const btn=document.createElement('button');btn.className='member-btn'+(state.index===i?' active':'');btn.setAttribute('aria-label',(p.name||charInfo(p).label)+' 선택');btn.title=p.name||charInfo(p).label;btn.append(makeRoleFace(p.type));btn.onclick=()=>selectMember(i);nav.append(btn)})}
 function renderTabs(){const nav=$('tabs');nav.replaceChildren();TABS.forEach(t=>{const btn=document.createElement('button');btn.className='tab'+(state.tab===t.id?' active':'');btn.innerHTML='<span class="icon">'+t.icon+'</span><span>'+t.label+'</span>';btn.onclick=()=>{state.tab=t.id;renderTabs();renderWardrobe()};nav.append(btn)})}
 function itemSelection(person,tab,num){if(tab==='hair')return person.hair===num;if(tab==='skin')return person.skin===num;if(tab==='hairColor')return person.hairColor===num;return person.worn[tab]===num}
 function equip(tab,num){const p=current();if(!p)return;if(tab==='hair')p.hair=num;else if(tab==='skin')p.skin=num;else if(tab==='hairColor')p.hairColor=num;else p.worn[tab]=num;renderWardrobe();renderStage()}
@@ -386,20 +466,22 @@ async function renderWardrobe(){const person=current();if(!person)return;const p
     SKINS.forEach((s,i)=>{const btn=document.createElement('button');btn.className='skin-card'+(person.skin===i?' active':'');btn.setAttribute('aria-label',s.name);btn.innerHTML='<span class="skin-circle" style="background:'+s.hex+'"></span>';btn.onclick=()=>equip('skin',i);panel.append(btn)});return;
  }
  const count=tab==='hair'?5:6;const path=tab==='hair'?hairPath(person,1):partPath(person,tab);
+ const colorIndexNames=COLORS.map(x=>x.name);
  for(let n=0;n<count;n++){
-   const num=tab==='hair'?n:n;const btn=document.createElement('button');btn.className='item-card'+(tab==='hair'?' hair-card':'')+(itemSelection(person,tab,num)?' selected':'');btn.dataset.num=String(num);btn.setAttribute('aria-label',tab==='hair'?(num===0?'머리 없음':'머리 '+num):(num===0?'의상 원본 색':'파스텔 의상 '+num));btn.innerHTML='<span style="font-size:34px;color:#edc8d6">✿</span>';panel.append(btn);
+   const num=n;const btn=document.createElement('button');btn.className='item-card'+(tab==='hair'?' hair-card':'')+(itemSelection(person,tab,num)?' selected':'');btn.dataset.num=String(num);btn.setAttribute('aria-label',tab==='hair'?(num===0?'머리 없음':'머리 '+num):('의상 '+outfitVariant(num,tab)+'번 디자인, '+(colorIndexNames[outfitColor(num,tab)])));btn.innerHTML='<span style="font-size:34px;color:#edc8d6">✿</span>';panel.append(btn);
    if(tab==='hair'&&n===0){btn.innerHTML='<span class="none-item">🌟</span>';btn.onclick=()=>equip('hair',0);continue}
-   const file=tab==='hair'?hairPath(person,num):path;
-   (async()=>{const img=await load(file);if(panel._ticket!==ticket||!btn.isConnected)return;if(!img){btn.remove();return}const preview=tab==='hair'&&person.hairColor>0?makePreview(await getFull(img,'hairColor',person.hairColor),tab,num):makePreview(img,tab,num);if(panel._ticket!==ticket||!btn.isConnected)return;btn.replaceChildren();btn.append(preview.frame);
+   const file=tab==='hair'?hairPath(person,num):partPath(person,tab,outfitVariant(num,tab));
+   const colorIndex=tab==='hair'?num:outfitColor(num,tab);
+   (async()=>{const img=await load(file);if(panel._ticket!==ticket||!btn.isConnected)return;if(!img){btn.disabled=true;btn.setAttribute('aria-label','이미지 없음');btn.innerHTML='<span class="none-item">✿</span>';return}const preview=tab==='hair'&&person.hairColor>0?makePreview(await getFull(img,'hairColor',person.hairColor),tab,num):makePreview(img,tab,colorIndex);if(panel._ticket!==ticket||!btn.isConnected)return;btn.replaceChildren();btn.append(preview.frame);
      if(itemSelection(person,tab,num)){const star=document.createElement('span');star.className='selected-star';star.textContent='♥';btn.append(star)}
-     if(tab!=='hair'&&num>0){const strip=document.createElement('span');strip.className='swatch-strip';strip.style.background=COLORS[num].hex;btn.append(strip)}
+     if(tab!=='hair'&&colorIndex>0){const strip=document.createElement('span');strip.className='swatch-strip';strip.style.background=COLORS[colorIndex].hex;btn.append(strip)}
      wireDrag(btn,tab,num,preview.src);
    })();
  }
- const filesFound=tab==='hair'?await Promise.all([1,2,3,4].map(k=>load(hairPath(person,k)))):await load(path);
+ const filesFound=tab==='hair'?await Promise.all([1,2,3,4].map(k=>load(hairPath(person,k)))):await Promise.all(usesSingleDesign(tab)?[load(partPath(person,tab,outfitVariant(0,tab)))]:[load(path),load(partPath(person,tab,2))]);
  if(panel._ticket!==ticket)return;
  if(tab==='hair'&&filesFound.every(x=>!x))panel.insertAdjacentHTML('beforeend','<div class="no-assets">💇‍♀️</div>');
- else if(tab!=='hair'&&!filesFound){panel.innerHTML='<div class="no-assets"><span>🌼</span>새 의상 준비 중!</div>'}
+ else if(tab!=='hair'&&filesFound.every(x=>!x)){panel.innerHTML='<div class="no-assets"><span>🌼</span>새 의상 준비 중!</div>'}
 }
 function wireDrag(card,tab,num,thumb){card.addEventListener('pointerdown',ev=>{if(ev.button!==undefined&&ev.button!==0)return;drag={id:ev.pointerId,startX:ev.clientX,startY:ev.clientY,x:ev.clientX,y:ev.clientY,card,tab,num,thumb,ghost:null};try{card.setPointerCapture(ev.pointerId)}catch(_){}});
  card.addEventListener('pointermove',ev=>{if(!drag||drag.id!==ev.pointerId)return;drag.x=ev.clientX;drag.y=ev.clientY;const dist=Math.hypot(ev.clientX-drag.startX,ev.clientY-drag.startY);if(dist>10&&!drag.ghost){const ghost=document.createElement('img');ghost.className='ghost';ghost.src=thumb;document.body.append(ghost);drag.ghost=ghost}if(drag.ghost){drag.ghost.style.left=ev.clientX+'px';drag.ghost.style.top=ev.clientY+'px';const b=$('stageZone').getBoundingClientRect();$('stagePanel').classList.toggle('drop-ready',ev.clientX>=b.left&&ev.clientX<=b.right&&ev.clientY>=b.top&&ev.clientY<=b.bottom)}});
@@ -410,11 +492,11 @@ function cleanDrag(){if(drag&&drag.ghost)drag.ghost.remove();drag=null;$('stageP
 function selectMember(index){if(index<0||index>=state.people.length)return;state.index=index;renderMembers();renderWardrobe();renderStage();$('familyChip').textContent='🏡 '+familyType()+' · '+state.people.length+'명'}
 function goDress(){if(!state.people.length)return;state.index=0;state.tab='top';show('dress');renderCountry();renderTabs();selectMember(0)}
 function fitCover(ctx,img,w,h){const ratio=Math.max(w/img.naturalWidth,h/img.naturalHeight);const sw=w/ratio,sh=h/ratio;const sx=(img.naturalWidth-sw)/2,sy=(img.naturalHeight-sh)/2;ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h)}
-async function fetchLayerImages(person){const srcs=[['base',basePath(person),person.skin],['shoes',person.worn.shoes!==null?partPath(person,'shoes'):null,person.worn.shoes],['top',person.worn.top!==null?partPath(person,'top'):null,person.worn.top],['bottom',person.worn.bottom!==null?partPath(person,'bottom'):null,person.worn.bottom],['hair',person.hair&&!arabHeadCovered(person)?hairPath(person,person.hair):null,person.hairColor]];
- const outputs={};for(const [part,path,num] of srcs){if(!path)continue;const image=await load(path);if(!image)continue;const output=part==='base'?await getFull(image,'skin',num):(part==='hair'?await getFull(image,'hairColor',num):await getFull(image,'cloth',num));outputs[part]={image:output,filter:imageFallback(image,output,part==='base'?'skin':part==='hair'?'hairColor':'cloth',num)};}return outputs;
+async function fetchLayerImages(person){const srcs=[['base',basePath(person),person.skin],['shoes',person.worn.shoes!==null?partPath(person,'shoes',outfitVariant(person.worn.shoes,'shoes')):null,outfitColor(person.worn.shoes,'shoes')],['top',person.worn.top!==null?partPath(person,'top',outfitVariant(person.worn.top,'top')):null,outfitColor(person.worn.top,'top')],['bottom',person.worn.bottom!==null?partPath(person,'bottom',outfitVariant(person.worn.bottom,'bottom')):null,outfitColor(person.worn.bottom,'bottom')],['hair',person.hair&&!arabHeadCovered(person)?hairPath(person,person.hair):null,person.hairColor]];
+ const outputs={_person:person};for(const [part,path,num] of srcs){if(!path)continue;const image=await load(path);if(!image)continue;const output=part==='base'?await getFull(image,'skin',num):(part==='hair'?await getFull(image,'hairColor',num):await getFull(image,'cloth',num));outputs[part]={image:output,filter:imageFallback(image,output,part==='base'?'skin':part==='hair'?'hairColor':'cloth',num)};}return outputs;
 }
 function drawComposed(ctx,parts,x,y,width,height){
- const order=[...layerOrder()];
+ const order=[...layerOrder(parts._person)];
  if(parts.hair)order.push('hair');
  order.forEach(name=>{if(parts[name]){ctx.save();const part=parts[name];ctx.filter=part.filter==='none'?'none':part.filter;try{ctx.drawImage(part.image,x,y,width,height)}finally{ctx.restore()}}});
 }
@@ -446,7 +528,7 @@ async function photo(){
  $('resultCaption').textContent=photoText();
  const c=$('photoCanvas'),ctx=c.getContext('2d');
  ctx.clearRect(0,0,c.width,c.height);
- const bg=await load(backgroundPath());if(ticket!==state.photoSeq)return;
+ let bg=await load(backgroundPath());if(ticket!==state.photoSeq)return;
  if(bg){try{fitCover(ctx,bg,c.width,c.height)}catch(_){drawFallback(ctx,c.width,c.height)}}else drawFallback(ctx,c.width,c.height);
  ctx.fillStyle='#ffffff13';ctx.fillRect(0,0,c.width,c.height);
  const n=state.people.length,margin=55,available=c.width-2*margin,cell=available/n;
@@ -456,18 +538,11 @@ async function photo(){
   const p=state.people[i],parts=await fetchLayerImages(p),type=charInfo(p).id;
   const factor=type.startsWith('아이')?.80:type.startsWith('학생')?.91:1;
   const pw=Math.min(510,cell*1.21)*factor;
-  // 1인 사진도 이름이 머리 위로 들어갈 수 있도록 상단에 여유를 둡니다.
+  // 가족사진에는 캐릭터 위 호칭/이름을 표시하지 않습니다.
   const ph=Math.min(pw*1.5,760),px=margin+cell*(i+.5)-pw/2;
   const bounds=imageAlphaBounds(parts.base&&parts.base.image);
   const py=floorY-bounds.bottom*ph;
   try{drawComposed(ctx,parts,px,py,pw,ph)}catch(e){}
-  const headY=py+bounds.top*ph;
-  const font=clamp(cell*.20,19,33);
-  ctx.font='bold '+font+'px "Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-  ctx.fillStyle='#fff';ctx.strokeStyle='#634d66c9';ctx.lineWidth=6;ctx.lineJoin='round';ctx.textAlign='center';
-  const nameY=Math.max(font+10,headY-12);
-  ctx.strokeText(p.name||charInfo(p).label,margin+cell*(i+.5),nameY,cell*.97);
-  ctx.fillText(p.name||charInfo(p).label,margin+cell*(i+.5),nameY,cell*.97);
  }
 }
 function drawFallback(ctx,w,h){const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#d9edf4');grad.addColorStop(.72,'#ffeddb');grad.addColorStop(1,'#c5debd');ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);ctx.fillStyle='#ffffff88';for(let i=0;i<7;i++){ctx.beginPath();ctx.arc((i*283+180)%w,100+(i%3)*47,65+i*3,0,2*Math.PI);ctx.fill()}ctx.fillStyle='#c4dfa9';ctx.fillRect(0,h*.88,w,h*.12)}
@@ -483,11 +558,58 @@ function resetGame(){
  $('memberStrip').replaceChildren();panel.replaceChildren();
  renderFamily();renderCountry();show('landing');
 }
+function assetPreloadList(){
+ const paths=new Set([ROOT+'8sprite.png']);
+ const bases=['노인남자','노인여자','성인남자','성인여자','아이남자','아이여자'];
+ bases.forEach(base=>{
+   paths.add(ROOT+base+'_default.png');
+   for(let i=1;i<=4;i++)paths.add(ROOT+base+'_hair'+i+'.png');
+ });
+ COUNTRIES.forEach(country=>{
+   paths.add(ROOT+'배경_'+country.id+'.png');
+   bases.forEach(base=>{
+     ['top','bottom','shoes'].forEach(part=>{
+       const kind={top:'상의',bottom:'하의',shoes:'신발'}[part];
+       const prefix=ROOT+country.id+'_'+base+'_'+kind;
+       if(country.id==='중국'&&part==='bottom'){
+         paths.add(prefix+'2.png'); // 중국 하의는 6가지 색 모두 하의2만 사용
+       }else{
+         paths.add(prefix+'.png');
+         const twoDesigns=country.id==='한국'||country.id==='일본'||country.id==='중국'||(country.id==='베트남'&&part==='top');
+         if(twoDesigns)paths.add(prefix+'2.png');
+       }
+     });
+   });
+ });
+ return [...paths];
+}
+let preloadVersion=0;
+async function preloadAllAssets(){
+ const version=++preloadVersion;
+ const btn=$('startBtn');btn.disabled=true;btn.classList.add('disabled');
+ const label=$('loadingStatus');
+ if(label){label.textContent='';label.style.display='none';}
+ const paths=assetPreloadList(),failed=[];
+ let next=0,done=0;
+ async function worker(){
+   while(version===preloadVersion&&next<paths.length){
+     const path=paths[next++];
+     const img=await load(path);
+     if(!img)failed.push(path);
+     done++;
+   }
+ }
+ await Promise.all(Array.from({length:Math.min(5,paths.length)},worker));
+ if(version!==preloadVersion)return;
+ btn.disabled=false;btn.classList.remove('disabled');
+ if(label)label.textContent='';
+ if(failed.length)console.warn('불러오지 못한 그림 파일:',failed);
+}
 function initialize(){
- $('startBtn').onclick=()=>show('family');$('dressCountryLabel').onclick=()=>{show('family');renderCountry()};$('roleGrid').replaceChildren();TYPES.forEach(t=>{const btn=document.createElement('button');btn.className='role-card';btn.innerHTML='<span class="role-emoji">'+t.emoji+'</span><span>'+t.label+'</span>';btn.onclick=()=>addPerson(t.id);$('roleGrid').append(btn)});
+ $('startBtn').onclick=()=>{if(!$('startBtn').disabled)show('family')};$('dressCountryLabel').onclick=()=>{show('family');renderCountry()};$('roleGrid').replaceChildren();TYPES.forEach(t=>{const btn=document.createElement('button');btn.className='role-card';btn.setAttribute('aria-label',t.label+' 추가');btn.title=t.label;btn.append(makeRoleFace(t.id));btn.onclick=()=>addPerson(t.id);$('roleGrid').append(btn)});
  $('assetsImport').onclick=()=>$('assetFolder').click();$('assetFolder').addEventListener('change',e=>{if(e.target.files.length)importAssets(e.target.files)});document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>makePreset(b.dataset.preset));$('familyNext').onclick=goDress;
  $('previousMember').onclick=()=>selectMember((state.index-1+state.people.length)%state.people.length);$('nextMember').onclick=()=>selectMember((state.index+1)%state.people.length);
- $('takePicture').onclick=photo;$('dressFinish').onclick=photo;$('backToDress').onclick=resetGame;$('savePicture').onclick=savePhoto;renderFamily();renderCountry();
+ $('takePicture').onclick=photo;$('dressFinish').onclick=photo;$('backToDress').onclick=resetGame;$('savePicture').onclick=savePhoto;renderFamily();renderCountry();preloadAllAssets();
 }
 initialize();
 </script>
