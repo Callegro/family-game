@@ -277,7 +277,7 @@ function renderFamily(){
  $('familyNext').classList.toggle('disabled',!state.people.length);
 }
 function makePreset(which){state.people=[];const groups={nuclear:['성인남자','성인여자','아이남자','아이여자'],single:['성인여자','아이여자'],extended:['노인남자','노인여자','성인남자','성인여자','학생여자','아이남자','아이여자']};(groups[which]||[]).forEach(t=>state.people.push(createPerson(t)));renderFamily()}
-function load(path){if(!sourceCache.has(path)){sourceCache.set(path,new Promise(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=folderURLs.get(path.split('/').pop())||encodeURI(path)}));if(sourceCache.size>45)sourceCache.delete(sourceCache.keys().next().value)}return sourceCache.get(path)}
+function load(path){if(!sourceCache.has(path)){sourceCache.set(path,new Promise(resolve=>{const img=new Image();img._assetPath=path;img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=folderURLs.get(path.split('/').pop())||encodeURI(path)}));if(sourceCache.size>45)sourceCache.delete(sourceCache.keys().next().value)}return sourceCache.get(path)}
 async function importAssets(files){for(const url of folderURLs.values())URL.revokeObjectURL(url);folderURLs.clear();for(const file of files){if(file.name.toLowerCase().endsWith('.png'))folderURLs.set(file.name,URL.createObjectURL(file))}sourceCache.clear();fullCache.clear();thumbCache.clear();alphaBoundsCache.clear();toast('🖼️ 그림 '+folderURLs.size+'개 준비 완료!');await preloadAllAssets();if(state.screen==='dress'){renderWardrobe();renderStage()}else if(state.screen==='result')photo()}
 function clamp(x,a,b){return Math.min(b,Math.max(a,x))}
 function rgbHsl(r,g,b){r/=255;g/=255;b/=255;const hi=Math.max(r,g,b),lo=Math.min(r,g,b),delta=hi-lo;let h=0,s=0,l=(hi+lo)/2;if(delta){s=delta/(1-Math.abs(2*l-1));switch(hi){case r:h=((g-b)/delta)%6;break;case g:h=(b-r)/delta+2;break;default:h=(r-g)/delta+4};h=(h*60+360)%360}return [h,s,l]}
@@ -327,38 +327,67 @@ function transformPixels(image,mode,choice,small=false){
      }
    }
   }else if(mode==='skin'){
-   // Sampled against all six supplied default characters (1024 x 1536).
-   // Color recognition instead of a global CSS filter keeps clothing, eyes,
-   // eyebrows, outlines, lips and fully transparent pixels untouched.
-   const palette=SKINS[choice].rgb;
-   const smooth=(lo,hi,v)=>{const t=clamp((v-lo)/(hi-lo),0,1);return t*t*(3-2*t)};
-   for(let i=0;i<d.length;i+=4){
-     if(d[i+3]<12)continue;
-     const r=d[i],g=d[i+1],b=d[i+2];
-     const rg=r-g,gb=g-b;
-     // Skin in the actual artwork is peach/orange, unlike the white clothes,
-     // neutral eyes and bright lipstick. Preserve dark facial line work too.
-     let mask=smooth(7,22,rg)*smooth(4,12,gb)
-       *smooth(115,170,r)*smooth(77,125,g)
-       *(1-smooth(91,120,rg));
-     // Protect the colored lips in the central lower face; cheek blush outside
-     // this area remains eligible for recoloring.
-     const x=(i/4)%w,y=Math.floor((i/4)/w);
-     if(x>w*.37&&x<w*.63&&y>h*.24&&y<h*.355){
-       mask*=1-smooth(54,76,rg);
-     }
-     // Skin remains smooth at the softly antialiased perimeter.
-     if(mask<.008)continue;
-     const lum=.2126*r+.7152*g+.0722*b;
-     const detail=clamp((lum-222)*.43,-68,18);
-     // Match each selected shade while keeping the original gentle shadows.
-     const tr=clamp(palette[0]+detail,0,255);
-     const tg=clamp(palette[1]+detail,0,255);
-     const tb=clamp(palette[2]+detail,0,255);
-     d[i]=Math.round(r+(tr-r)*mask);
-     d[i+1]=Math.round(g+(tg-g)*mask);
-     d[i+2]=Math.round(b+(tb-b)*mask);
-   }
+    // Protect only the actual eyes and lips, rather than excluding all red tones.
+    // Blush on cheeks, ears, nose, dimples and neck must be recolored too.
+    // Coordinates are on the original 1024x1536 canvas, never on the resized stage.
+    const assetName=decodeURIComponent(image._assetPath||image.src||'');
+    const faceMarks={
+      '노인남자': {eyes:[[425,276,66,39],[606,274,66,39]],lip:[514,409,55,24]},
+      '노인여자': {eyes:[[424,329,67,42],[615,328,68,42]],lip:[516,445,58,24]},
+      '성인남자': {eyes:[[418,260,70,41],[599,255,65,41]],lip:[518,361,55,22]},
+      '성인여자': {eyes:[[417,316,67,45],[619,313,73,47]],lip:[520,434,59,27]},
+      '아이남자': {eyes:[[408,369,70,47],[628,368,75,48]],lip:[518,510,66,25]},
+      '아이여자': {eyes:[[400,374,71,48],[621,371,76,49]],lip:[514,514,65,25]}
+    };
+    const profile=Object.keys(faceMarks).find(k=>assetName.includes(k+'_default'));
+    const landmarks=profile?faceMarks[profile]:null;
+    const target=SKINS[choice].rgb;
+    const smooth=(lo,hi,v)=>{const t=clamp((v-lo)/(hi-lo),0,1);return t*t*(3-2*t)};
+    const sx=1024/w,sy=1536/h;
+    for(let i=0;i<d.length;i+=4){
+      if(d[i+3]<12)continue;
+      const r=d[i],g=d[i+1],b=d[i+2];
+      const rg=r-g,gb=g-b;
+      // All peach, warm pink and strong red skin shading is eligible.
+      // Neutral white garments and dark brown eyes/outlines do not match.
+      let mask=smooth(5,20,rg)*smooth(-35,-5,gb)
+              *smooth(125,180,r)*smooth(60,115,g);
+      // Very red shadows inside ears, nose and dimples can have very low green.
+      // Add them without indiscriminately recoloring dark brown contour lines.
+      const intenseBlush=smooth(82,126,rg)*smooth(145,195,r)
+                         *smooth(-35,-5,gb);
+      mask=Math.max(mask,intenseBlush);
+      if(mask<.002)continue;
+      const lum=.2126*r+.7152*g+.0722*b;
+      if(landmarks){
+        const x=(i/4%w)*sx,y=Math.floor(i/4/w)*sy;
+        // Protect the dark iris, lashes and pupils inside the eye contours.
+        // Nearby blush must still be recolored: no full pale eye-shaped patch.
+        const eyeInk=smooth(183,132,lum)*smooth(168,112,g);
+        if(eyeInk>.001){
+          for(const [ex,ey,rx,ry] of landmarks.eyes){
+            const ellipse=((x-ex)/rx)**2+((y-ey)/ry)**2;
+            mask*=1-(1-smooth(.75,1.10,ellipse))*eyeInk;
+          }
+        }
+        // Keep the natural pink/red *lips*, not adjacent cheek/dimple shading.
+        const [mx,my,mrx,mry]=landmarks.lip;
+        const mouthEllipse=((x-mx)/mrx)**2+((y-my)/mry)**2;
+        if(mouthEllipse<1.10){
+          // The entire colored lip shape must retain its exact source RGB.
+          // Dimple redness beyond the narrow lip contour is still recolored.
+          const lipRed=smooth(42,58,rg);
+          const lipZone=mouthEllipse<=1 ? 1 : 1-smooth(1,1.10,mouthEllipse);
+          mask*=1-lipZone*lipRed;
+        }
+      }
+      if(mask<.002)continue;
+      // Keep the original brightness modelling without retaining red blush hues.
+      const detail=clamp((lum-221)*.29,-52,13);
+      d[i]  =Math.round(r+(clamp(target[0]+detail,0,255)-r)*mask);
+      d[i+1]=Math.round(g+(clamp(target[1]+detail,0,255)-g)*mask);
+      d[i+2]=Math.round(b+(clamp(target[2]+detail,0,255)-b)*mask);
+    }
  }else if(mode==='cloth'){
   const [hue]=colorHsl(COLORS[choice].hex);
   const bins=new Float64Array(36);let active=0;
