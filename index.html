@@ -327,27 +327,37 @@ function transformPixels(image,mode,choice,small=false){
      }
    }
   }else if(mode==='skin'){
-   // Skin-only recoloring: preserve white clothing, sclera, dark iris/pupil,
-   // eyebrows, lip colors, outlines, and all alpha values.
-   // Pixel classification is based on warm peach chroma rather than the full silhouette.
-   const ratios=[[1,1,1],[.95,.82,.73],[.81,.65,.53],[.66,.49,.38]][choice]||[1,1,1];
+   // Sampled against all six supplied default characters (1024 x 1536).
+   // Color recognition instead of a global CSS filter keeps clothing, eyes,
+   // eyebrows, outlines, lips and fully transparent pixels untouched.
+   const palette=SKINS[choice].rgb;
    const smooth=(lo,hi,v)=>{const t=clamp((v-lo)/(hi-lo),0,1);return t*t*(3-2*t)};
    for(let i=0;i<d.length;i+=4){
-     if(d[i+3]===0)continue;
+     if(d[i+3]<12)continue;
      const r=d[i],g=d[i+1],b=d[i+2];
-     const brightness=(.2126*r+.7152*g+.0722*b)/255;
-     const rg=r-g,gb=g-b,rb=r-b;
-     const [h,s,l]=rgbHsl(r,g,b);
-     // Skin is warm, peach and comparatively light. Neutral near-white clothing
-     // has little red/green difference, dark eyes and eyebrows fail luminance.
-     let mask=smooth(7,21,rg)*smooth(2,10,gb)*smooth(.35,.59,brightness);
-     mask*=1-smooth(48,85,rg); // do not tint bright red lips
-     mask*=1-smooth(.48,.85,s); // do not tint highly saturated eye/lip colors
-     if(h>57 || h>0&&h<4 || rb<12)mask=0;
-     if(mask<.002)continue;
-     d[i]=Math.round(r*(1-mask+mask*ratios[0]));
-     d[i+1]=Math.round(g*(1-mask+mask*ratios[1]));
-     d[i+2]=Math.round(b*(1-mask+mask*ratios[2]));
+     const rg=r-g,gb=g-b;
+     // Skin in the actual artwork is peach/orange, unlike the white clothes,
+     // neutral eyes and bright lipstick. Preserve dark facial line work too.
+     let mask=smooth(7,22,rg)*smooth(4,12,gb)
+       *smooth(115,170,r)*smooth(77,125,g)
+       *(1-smooth(91,120,rg));
+     // Protect the colored lips in the central lower face; cheek blush outside
+     // this area remains eligible for recoloring.
+     const x=(i/4)%w,y=Math.floor((i/4)/w);
+     if(x>w*.37&&x<w*.63&&y>h*.24&&y<h*.355){
+       mask*=1-smooth(54,76,rg);
+     }
+     // Skin remains smooth at the softly antialiased perimeter.
+     if(mask<.008)continue;
+     const lum=.2126*r+.7152*g+.0722*b;
+     const detail=clamp((lum-222)*.43,-68,18);
+     // Match each selected shade while keeping the original gentle shadows.
+     const tr=clamp(palette[0]+detail,0,255);
+     const tg=clamp(palette[1]+detail,0,255);
+     const tb=clamp(palette[2]+detail,0,255);
+     d[i]=Math.round(r+(tr-r)*mask);
+     d[i+1]=Math.round(g+(tg-g)*mask);
+     d[i+2]=Math.round(b+(tb-b)*mask);
    }
  }else if(mode==='cloth'){
   const [hue]=colorHsl(COLORS[choice].hex);
