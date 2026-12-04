@@ -288,8 +288,8 @@ function colorHsl(hex){const d=hex.slice(1);return rgbHsl(parseInt(d.slice(0,2),
    옷: 원본 0번은 픽셀 변경 없이 그대로 표시, 나머지 다섯 색만 저채도 파스텔. */
 function transformPixels(image,mode,choice,small=false){
  const canvas=document.createElement('canvas');
- const w=small?Math.min(image.naturalWidth,240):image.naturalWidth;
- const h=small?Math.min(image.naturalHeight,360):image.naturalHeight;
+ const w=small?Math.min(image.naturalWidth,600):image.naturalWidth;
+ const h=small?Math.min(image.naturalHeight,900):image.naturalHeight;
  canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext('2d',{willReadFrequently:true});
  ctx.drawImage(image,0,0,w,h);
@@ -401,20 +401,52 @@ function fallbackFilter(mode,num){return mode==='skin'?SKIN_CSS_FILTERS[num]:(mo
 function imageFallback(img,processed,mode,num){return processed===img?fallbackFilter(mode,num):'none'}
 function getFull(img,mode,num){if(num===0)return Promise.resolve(img);const key=img.src+'|'+mode+'|'+num;if(fullCache.has(key))return fullCache.get(key);
  const p=new Promise(resolve=>{try{const c=transformPixels(img,mode,num,false);const out=new Image();out.onload=()=>resolve(out);out.onerror=()=>resolve(img);out.src=c.toDataURL('image/png')}catch(e){resolve(img)}});fullCache.set(key,p);if(fullCache.size>12){const oldest=fullCache.keys().next().value;fullCache.delete(oldest)}return p}
-function cropThumbnail(img,mode,num){const key=img.src+'|'+mode+'|'+num;if(thumbCache.has(key))return thumbCache.get(key);
- let data=null;try{
+// 미리보기는 원본을 더 큰 해상도로 샘플링하고, 600x600으로 크롭합니다.
+// 게임의 실제 캐릭터 합성 좌표와 크기는 전혀 변경하지 않습니다.
+function cropThumbnail(img,mode,num){
+ const key=img.src+'|'+mode+'|'+num+'|hq600';
+ if(thumbCache.has(key))return thumbCache.get(key);
+ let data=null;
+ try{
    const prepared=mode==='hair'?null:transformPixels(img,mode,num,true);
-   const frame=prepared||document.createElement('canvas');if(!prepared){frame.width=240;frame.height=360;frame.getContext('2d').drawImage(img,0,0,240,360)}
-   const ctx=frame.getContext('2d',{willReadFrequently:true}),d=ctx.getImageData(0,0,frame.width,frame.height).data;
-   let x1=frame.width,y1=frame.height,x2=0,y2=0;
-   const rows=new Uint16Array(frame.height),cols=new Uint16Array(frame.width);
-   for(let y=0;y<frame.height;y++)for(let x=0;x<frame.width;x++){if(d[(y*frame.width+x)*4+3]>105){rows[y]++;cols[x]++}}
-   // Ignore isolated, colored AI speckles near the transparent edges.
-   for(let y=0;y<frame.height;y++)if(rows[y]>Math.max(3,frame.width*.025)){y1=Math.min(y1,y);y2=Math.max(y2,y)}
-   for(let x=0;x<frame.width;x++)if(cols[x]>Math.max(3,frame.height*.012)){x1=Math.min(x1,x);x2=Math.max(x2,x)}
-   if(x1<x2&&y1<y2){const pad=9,bw=x2-x1+pad*2,bh=y2-y1+pad*2;const scale=Math.min(228/bw,228/bh);const thumb=document.createElement('canvas');thumb.width=240;thumb.height=240;thumb.getContext('2d').drawImage(frame,Math.max(0,x1-pad),Math.max(0,y1-pad),Math.min(frame.width-x1+pad,bw),Math.min(frame.height-y1+pad,bh),120-bw*scale/2,120-bh*scale/2,bw*scale,bh*scale);data=thumb.toDataURL('image/png')}
- }catch(e){/* Safari local-file canvas is tainted: use CSS clipping and filter instead. */}
- thumbCache.set(key,data);return data;
+   const frame=prepared||document.createElement('canvas');
+   if(!prepared){
+     frame.width=Math.min(img.naturalWidth,600);
+     frame.height=Math.min(img.naturalHeight,900);
+     frame.getContext('2d').drawImage(img,0,0,frame.width,frame.height);
+   }
+   const fw=frame.width,fh=frame.height;
+   const ctx=frame.getContext('2d',{willReadFrequently:true});
+   const d=ctx.getImageData(0,0,fw,fh).data;
+   let x1=fw,y1=fh,x2=-1,y2=-1;
+   const rows=new Uint16Array(fh),cols=new Uint16Array(fw);
+   for(let y=0;y<fh;y++)for(let x=0;x<fw;x++){
+     if(d[(y*fw+x)*4+3]>105){rows[y]++;cols[x]++}
+   }
+   for(let y=0;y<fh;y++)if(rows[y]>Math.max(3,fw*.025)){
+     y1=Math.min(y1,y);y2=Math.max(y2,y);
+   }
+   for(let x=0;x<fw;x++)if(cols[x]>Math.max(3,fh*.012)){
+     x1=Math.min(x1,x);x2=Math.max(x2,x);
+   }
+   if(x1<x2&&y1<y2){
+     const size=600,pad=Math.max(9,Math.round(fw*.0375));
+     const sx=Math.max(0,x1-pad),sy=Math.max(0,y1-pad);
+     const ex=Math.min(fw,x2+1+pad),ey=Math.min(fh,y2+1+pad);
+     const sw=ex-sx,sh=ey-sy;
+     const scale=Math.min((size-30)/sw,(size-30)/sh);
+     const dw=sw*scale,dh=sh*scale;
+     const thumb=document.createElement('canvas');
+     thumb.width=size;thumb.height=size;
+     const tc=thumb.getContext('2d');
+     tc.imageSmoothingEnabled=true;
+     tc.imageSmoothingQuality='high';
+     tc.drawImage(frame,sx,sy,sw,sh,(size-dw)/2,(size-dh)/2,dw,dh);
+     data=thumb.toDataURL('image/png');
+   }
+ }catch(e){/* 캔버스 접근 제한 시 원본 PNG + CSS 크롭을 사용합니다. */}
+ thumbCache.set(key,data);
+ return data;
 }
 function makePreview(img,tab,num){const cropped=cropThumbnail(img,tab==='hair'?'hair':tab==='hairColor'?'hairColor':'cloth',num);const frame=document.createElement('span');frame.className='preview-frame';
  const p=document.createElement('img');p.alt='';if(cropped){p.src=cropped;p.className='preview-cropped'}else{
